@@ -1,0 +1,34 @@
+#!/bin/bash
+# salva-config - copia le configurazioni di LFS nell'archivio chezmoi e su GitHub
+set -Eeo pipefail
+trap 'echo "ERRORE alla riga $LINENO: mi sono fermato"' ERR
+D=$(chezmoi source-path)
+S=$D/.sistema
+mkdir -p "$S"
+
+# 1. file della home gia' seguiti da chezmoi
+chezmoi re-add
+
+# 2. file di sistema scritti da noi, senza password ne' chiavi
+F=()
+for f in etc/systemd/network/10-eth-dhcp.network etc/systemd/system/nftables.service \
+  etc/{hostname,hosts,vconsole.conf,locale.conf,fstab,profile,inputrc,shells,login.defs,nftables.conf} \
+  etc/{os-release,lsb-release,lfs-release} etc/zsh/zshenv etc/ssh/sshd_config etc/sudoers.d/00-sudo etc/pam.d \
+  boot/grub/grub.cfg "boot/config-$(uname -r)" usr/local/bin/{ai,pacco} sources/teo-kernel.sh; do
+  if sudo test -e "/$f"; then F+=("$f"); fi
+done
+sudo tar -C / -cf - "${F[@]}" | tar -C "$S" --no-same-owner --no-same-permissions -xf -
+chmod -R u+rwX "$S"
+pacco lista > "$S/programmi.txt"
+
+# 3. nessun segreto deve entrare
+if grep -rnIlE 'ABSK[A-Za-z0-9+/=]{20}|A[KS]IA[0-9A-Z]{16}|PRIVATE[ ]KEY|gh[pousr]_[A-Za-z0-9]{30}|github_pat[_]|[0-9]{8,10}:AA[A-Za-z0-9_-]{30}|sk-[A-Za-z0-9_-]{30}' --exclude-dir=.git "$D"; then
+  echo "FERMO: nei file qui sopra sembra esserci una chiave. Non ho salvato niente."
+  exit 1
+fi
+
+# 4. salvataggio e invio
+cd "$D"
+git add -A
+if git diff --cached --quiet; then echo "Nessuna modifica"; else git commit -qm "${1:-Salvataggio del $(date '+%d/%m/%Y %H:%M')}"; git show --stat --oneline HEAD | tail -n 1; fi
+if git remote get-url origin >/dev/null 2>&1; then git push -q -u origin HEAD; echo "SALVATO SU GITHUB"; else echo "SALVATO SOLO SU QUESTO COMPUTER"; fi

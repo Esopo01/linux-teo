@@ -1,0 +1,147 @@
+
+Sistema di base: 87
+  Acl                      2.4.0          file non tracciati
+  Attr                     2.6.0          file non tracciati
+  Autoconf                 2.73           file non tracciati
+  Automake                 1.18.1         file non tracciati
+  Bash                     5.3            file non tracciati
+  Bc                       7.0.3          file non tracciati
+  Binutils                 2.47           file non tracciati
+  Bison                    3.8.2          file non tracciati
+  Bzip2                    1.0.8          file non tracciati
+  Coreutils                9.11           file non tracciati
+  D-Bus                    1.16.2         file non tracciati
+  DejaGNU                  1.6.3          file non tracciati
+  Diffutils                3.12           file non tracciati
+  E2fsprogs                1.47.4         file non tracciati
+  Elfutils                 0.195          file non tracciati
+  Expat                    2.8.3          file non tracciati
+  Expect                   5.45.4         file non tracciati
+  File                     5.48           file non tracciati
+  Findutils                4.11.0         file non tracciati
+  Flex                     2.6.4          file non tracciati
+  Flit-core                4.0.2          file non tracciati
+  Gawk                     5.4.1          file non tracciati
+  GCC                      16.2.0         file non tracciati
+  GDBM                     1.26           file non tracciati
+  Gettext                  1.0            file non tracciati
+  Glibc                    2.44           file non tracciati
+  GMP                      6.3.0          file non tracciati
+  Gperf                    3.3            file non tracciati
+  Grep                     3.12           file non tracciati
+  Groff                    1.24.1         file non tracciati
+  GRUB                     2.14           file non tracciati
+  Gzip                     1.14           file non tracciati
+  Iana-Etc                 20260805       file non tracciati
+  Inetutils                2.8            file non tracciati
+  IPRoute2                 7.1.0          file non tracciati
+  Jinja2                   3.1.6          file non tracciati
+  Kbd                      2.10.0         file non tracciati
+  Kmod                     34.2           file non tracciati
+  Less                     704            file non tracciati
+  Libcap                   2.78           file non tracciati
+  Libffi                   3.8.0          file non tracciati
+  Libpipeline              1.5.8          file non tracciati
+  Libtool                  2.6.2          file non tracciati
+  Libxcrypt                4.5.2          file non tracciati
+  Linux-PAM                1.7.2          file non tracciati
+  Linux                    7.1.8          file non tracciati
+  Lz4                      1.10.0         file non tracciati
+  M4                       1.4.21         file non tracciati
+  Make                     4.4.1          file non tracciati
+  Man-DB                   2.13.1         file non tracciati
+  Man-pages                6.18           file non tracciati
+  MarkupSafe               3.0.3          file non tracciati
+  Meson                    1.12.0         file non tracciati
+  MPC                      1.4.1          file non tracciati
+  Mpdecimal                4.0.1          file non tracciati
+  MPFR                     4.2.2          file non tracciati
+  Ncurses                  6.6            file non tracciati
+  nftables                 1.1.7          file non tracciati
+  Ninja                    1.13.2         file non tracciati
+  OpenSSH                  10.5p1         file non tracciati
+  OpenSSL                  4.0.1          file non tracciati
+  Packaging                26.3           file non tracciati
+  Patch                    2.8            file non tracciati
+  Pcre2                    10.47          file non tracciati
+  Perl                     5.44.0         file non tracciati
+  Pkgconf                  3.0.5          file non tracciati
+  Procps                   4.0.7          file non tracciati
+  Psmisc                   23.7           file non tracciati
+  Python                   3.14.7         file non tracciati
+  Readline                 8.3            file non tracciati
+  Sed                      4.10           file non tracciati
+  Setuptools               84.0.0         file non tracciati
+  Shadow                   4.20.2         file non tracciati
+  SQLite                   3.53.4         file non tracciati
+  sudo                     1.9.17p2       file non tracciati
+  Systemd                  261.2          file non tracciati
+  Tar                      1.35           file non tracciati
+  Tcl                      8.6.18         file non tracciati
+  Texinfo                  7.3            file non tracciati
+  Tzdata                   2026c          file non tracciati
+  Util-linux               2.42.2         file non tracciati
+  Vim                      9.2.1025       file non tracciati
+  Wheel                    0.48.0         file non tracciati
+  Xz                       5.8.3          file non tracciati
+  Zlib                     1.3.2          file non tracciati
+  zsh                      5.9.2          file non tracciati
+  Zstd                     1.5.7          file non tracciati
+
+Aggiunti: 26
+  btop                     1.4.8          file non tracciati
+  chezmoi                  2.75.0         1 file
+  CMake                    4.4.2          file non tracciati
+  curl                     8.21.0         file non tracciati
+  dwarves                  1.32           file non tracciati
+  fastfetch                2.73.1         file non tracciati
+  git                      2.55.0         file non tracciati
+  Go                       1.27.5         file non tracciati
+  jq                       1.8.2          file non tracciati
+  libarchive               3.8.9          file non tracciati
+  libevent                 2.1.13         file non tracciati
+  libidn2                  2.3.8          file non tracciati
+  libmnl                   1.0.5          file non tracciati
+  libnftnl                 1.3.2          file non tracciati
+  libpsl                   0.23.3         file non tracciati
+  libtasn1                 4.21.0         file non tracciati
+  libunistring             1.4.2          file non tracciati
+  libuv                    1.52.1         file non tracciati
+  llama.cpp                1.2.0          file non tracciati
+  make-ca                  1.16.1         file non tracciati
+  neovim                   0.13.0         file non tracciati
+  nghttp2                  1.70.0         file non tracciati
+  p11-kit                  0.26.5         file non tracciati
+  rsync                    3.5.2          file non tracciati
+  tmux                     3.8a           file non tracciati
+  wget                     1.25.0         file non tracciati
+
+Rust, gestiti da cargo: 18
+  atuin                    18.29.0
+  bandwhich                0.23.1
+  bat                      0.27.0
+  du-dust                  1.2.8
+  eza                      0.23.5
+  fd-find                  10.5.2
+  git-delta                0.25.0
+  gitui                    0.28.1
+  gping                    1.21.0
+  hyperfine                2.0.0
+  procs                    0.14.12
+  ripgrep                  16.0.0
+  starship                 1.28.1
+  tealdeer                 1.9.1
+  trippy                   0.13.0
+  yazi-build               26.9.1
+  zellij                   0.46.1
+  zoxide                   0.11.0
+
+Go, gestiti da go install: 8
+  duf                      v0.9.1
+  fzf                      v0.76.0
+  gdu                      v5.39.0
+  glow                     v2.1.3
+  lazygit                  v0.68.0
+  rclone                   v1.76.1
+  termshark                v2.4.0
+  yq                       v4.55.1

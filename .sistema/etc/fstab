@@ -1,0 +1,6 @@
+# Begin /etc/fstab
+
+# file system                              mount-point  type  options   dump  fsck
+UUID=05863310-a0d2-4e70-9e65-23bdb8c66811  /            ext4  defaults  1     1
+
+# End /etc/fstab

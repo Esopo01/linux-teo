@@ -1,0 +1,2 @@
+[ -r /etc/locale.conf ] && . /etc/locale.conf && export LANG
+[[ ":$PATH:" == *":/usr/local/bin:"* ]] || export PATH="/usr/local/bin:$PATH"

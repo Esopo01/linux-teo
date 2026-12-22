@@ -1,0 +1,287 @@
+#!/usr/bin/python3 -I
+# pacco - registro dei programmi installati su LFS
+import json, os, re, subprocess, sys, tarfile, time
+from pathlib import Path
+
+REG = Path("/var/lib/pacco")
+RADICI = ["/usr", "/etc", "/opt", "/boot"]
+IGNORA = {"/etc/ld.so.cache", "/etc/mtab", "/usr/share/info/dir", "/etc/resolv.conf"}
+
+AIUTO = """Uso:
+  pacco installa NOME VERSIONE -- COMANDO   esegue il comando e registra i file
+  pacco lista                               programmi registrati, piu quelli di Rust e Go
+  pacco info NOME                           dettagli di un programma
+  pacco file NOME                           file di un programma
+  pacco chi FILE                            a quale programma appartiene un file
+  pacco controlla                           segnala i file spariti
+  pacco rimuovi NOME                        lo toglie, dopo averne salvato una copia
+  pacco importa < ELENCO                    aggiunge righe "nome versione [base]" """
+
+
+def esci(msg):
+    sys.exit("pacco: " + msg)
+
+
+def serve_root():
+    if os.geteuid() != 0:
+        os.execv("/usr/bin/sudo", ["sudo", os.path.realpath(__file__)] + sys.argv[1:])
+
+
+def nome_ok(n):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", n):
+        esci(f"nome o versione non validi: {n}")
+    return n
+
+
+def scheda(n):
+    return REG / (nome_ok(n).lower() + ".json")
+
+
+def leggi(n):
+    f = scheda(n)
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+def tutte():
+    return [json.loads(f.read_text()) for f in sorted(REG.glob("*.json"))]
+
+
+def salva(d):
+    f = scheda(d["nome"])
+    t = f.with_suffix(".tmp")
+    t.write_text(json.dumps(d, indent=1, ensure_ascii=False))
+    os.chmod(t, 0o644)
+    os.replace(t, f)
+
+
+def scansiona():
+    """percorso -> momento dell'ultima modifica, per file e collegamenti"""
+    trovati, pila = {}, list(RADICI)
+    while pila:
+        try:
+            with os.scandir(pila.pop()) as voci:
+                for v in voci:
+                    if v.is_dir(follow_symlinks=False):
+                        pila.append(v.path)
+                    elif v.path not in IGNORA:
+                        trovati[v.path] = v.stat(follow_symlinks=False).st_ctime_ns
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+    return trovati
+
+
+def proprietari(tranne=None):
+    p = {}
+    for d in tutte():
+        if d["nome"].lower() != (tranne or "").lower():
+            for f in d["file"]:
+                p[f] = d["nome"]
+    return p
+
+
+def installa(a):
+    if len(a) < 4 or a[2] != "--":
+        esci("uso: pacco installa NOME VERSIONE -- COMANDO")
+    nome, ver, cmd = nome_ok(a[0]), nome_ok(a[1]), a[3:]
+    vecchia = leggi(nome)
+    prima = scansiona()
+    segno = REG / ".segno"
+    segno.unlink(missing_ok=True)
+    segno.write_text("")
+    inizio = segno.lstat().st_ctime_ns
+    time.sleep(0.05)
+    print(f"Installo {nome} {ver}: {' '.join(cmd)}")
+    try:
+        esito = subprocess.call(cmd, stdin=subprocess.DEVNULL)
+    except OSError as e:
+        esci(f"comando non eseguibile: {e}")
+    dopo = scansiona()
+    nuovi = {f for f in dopo if f not in prima}
+    cambiati = {f for f, t in dopo.items() if f in prima and t > inizio}
+    if esito != 0:
+        lista = REG / f"{nome.lower()}.fallito"
+        lista.write_text("\n".join(sorted(nuovi | cambiati)) + "\n")
+        esci(f"il comando e' fallito (codice {esito}). Non registrato.\n"
+             f"File gia' toccati: {len(nuovi | cambiati)}, elenco in {lista}")
+    subprocess.call(["/sbin/ldconfig"])
+    altrui = proprietari(tranne=nome)
+    contesi = sorted(f for f in cambiati if f in altrui)
+    miei = set(vecchia["file"]) if vecchia else set()
+    if vecchia:
+        miei = {f for f in miei if f in dopo} | (cambiati - set(altrui))
+        cambiati_sconosciuti = []
+    else:
+        cambiati_sconosciuti = sorted(cambiati - set(altrui))
+    file = sorted(miei | nuovi)
+    salva({"nome": nome, "versione": ver, "data": time.strftime("%Y-%m-%d %H:%M"),
+           "base": bool(vecchia and vecchia["base"]), "comando": " ".join(cmd),
+           "cartella": os.getcwd(), "precedente": vecchia["versione"] if vecchia else None,
+           "file": file, "sovrascritti": cambiati_sconosciuti})
+    print(f"\nREGISTRATO {nome} {ver}: {len(nuovi)} file nuovi, {len(cambiati)} aggiornati")
+    if cambiati_sconosciuti:
+        print(f"Attenzione: {len(cambiati_sconosciuti)} file esistevano gia' e non erano di nessuno")
+    for f in contesi[:10]:
+        print(f"Attenzione: ha sovrascritto {f}, di {altrui[f]}")
+
+
+def utente():
+    import pwd
+    return pwd.getpwnam(os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name).pw_dir
+
+
+def lista():
+    dati = tutte()
+    for titolo, base in (("Sistema di base", True), ("Aggiunti", False)):
+        voci = [d for d in dati if d["base"] == base]
+        print(f"\n{titolo}: {len(voci)}")
+        for d in voci:
+            n = f"{len(d['file'])} file" if d["file"] else "file non tracciati"
+            print(f"  {d['nome']:<24} {d['versione']:<14} {n}")
+    casa = Path(utente())
+    crates = casa / ".cargo/.crates.toml"
+    if crates.exists():
+        voci = re.findall(r'^"(\S+) (\S+) ', crates.read_text(), re.M)
+        print(f"\nRust, gestiti da cargo: {len(voci)}")
+        for n, v in sorted(voci):
+            print(f"  {n:<24} {v}")
+    go = Path("/usr/local/go/bin/go")
+    if go.exists() and (casa / "go/bin").is_dir():
+        out = subprocess.run([go, "version", "-m", casa / "go/bin"], capture_output=True, text=True).stdout
+        voci = re.findall(r"^\S*/([^/\s]+): go.*?\n(?:.*\n)*?\tmod\t\S+\t(\S+)", out, re.M)
+        print(f"\nGo, gestiti da go install: {len(voci)}")
+        for n, v in sorted(voci):
+            print(f"  {n:<24} {v}")
+
+
+def presente(n):
+    return leggi(n) or esci(f"{n} non e' nel registro")
+
+
+def info(n):
+    d = presente(n)
+    for k in ("nome", "versione", "precedente", "data", "comando", "cartella"):
+        print(f"{k + ':':<12} {d.get(k) or '-'}")
+    print(f"{'di base:':<12} {'si' if d['base'] else 'no'}\n{'file:':<12} {len(d['file']) or 'non tracciati'}")
+
+
+def chi(f):
+    p = os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(f))), os.path.basename(f))
+    d = proprietari().get(p)
+    print(f"{p}: {d}" if d else f"{p}: nessun programma registrato"
+          + ("" if os.path.lexists(p) else " (e il file non esiste)"))
+
+
+def controlla():
+    male = 0
+    for d in tutte():
+        for f in d["file"]:
+            if not os.path.lexists(f):
+                male += 1
+                print(f"manca {f} ({d['nome']})")
+    print(f"File spariti: {male}")
+
+
+def usate_da(librerie, miei):
+    """programmi che nominano le librerie da togliere"""
+    if not librerie:
+        return []
+    r = subprocess.run(["grep", "-rlF"] + [x for l in librerie for x in ("-e", l)]
+                       + ["/usr/bin", "/usr/sbin", "/usr/lib", "/usr/libexec", "/usr/local"],
+                       capture_output=True, text=True, errors="replace")
+    fuori = []
+    for f in r.stdout.splitlines():
+        if f in miei or os.path.islink(f):
+            continue
+        with open(f, "rb") as h:
+            if h.read(4) == b"\x7fELF":
+                fuori.append(f)
+    return fuori
+
+
+def rimuovi(n):
+    d = presente(n)
+    if d["base"]:
+        esci(f"{d['nome']} fa parte del sistema di base: non lo tolgo")
+    if not d["file"]:
+        esci(f"non conosco i file di {d['nome']}: reinstallalo con 'pacco installa', poi si puo' togliere")
+    altrui = proprietari(tranne=d["nome"])
+    togli = [f for f in d["file"] if f not in altrui and os.path.lexists(f) and not f.startswith("/etc/")]
+    config = [f for f in d["file"] if f.startswith("/etc/") and os.path.lexists(f)]
+    lib = sorted({os.path.basename(f) for f in togli if re.search(r"/lib[^/]+\.so\.\d+$", f)})
+    usi = usate_da(lib, set(togli))
+    if usi:
+        print(f"{d['nome']} serve ancora a:")
+        for f in usi[:15]:
+            print(f"  {f}")
+        esci("rimozione annullata")
+    print(f"Tolgo {d['nome']} {d['versione']}: {len(togli)} file")
+    for f in togli[:15]:
+        print("  " + f)
+    if len(togli) > 15:
+        print(f"  ... e altri {len(togli) - 15}")
+    if config:
+        print(f"Restano {len(config)} file di configurazione in /etc")
+    try:
+        if input(f"Scrivi {d['nome']} per confermare: ").strip() != d["nome"]:
+            esci("annullato")
+    except EOFError:
+        esci("annullato")
+    (REG / "rimossi").mkdir(mode=0o700, exist_ok=True)
+    copia = REG / "rimossi" / f"{d['nome']}-{d['versione']}-{time.strftime('%Y%m%d-%H%M%S')}.tar.gz"
+    with tarfile.open(copia, "w:gz") as t:
+        for f in togli:
+            t.add(f, recursive=False)
+    for f in togli:
+        os.unlink(f)
+    cartelle = {str(p) for f in togli for p in Path(f).parents}
+    for c in sorted(cartelle, key=len, reverse=True):
+        if c.count("/") > 2:
+            try:
+                os.rmdir(c)
+            except OSError:
+                pass
+    scheda(n).rename(REG / "rimossi" / (copia.name + ".scheda"))
+    subprocess.call(["/sbin/ldconfig"])
+    print(f"RIMOSSO. Per tornare indietro: sudo tar -C / -xpf {copia}")
+
+
+def importa():
+    n = 0
+    for riga in sys.stdin:
+        p = riga.split()
+        if len(p) < 2 or p[0].startswith("#") or leggi(p[0]):
+            continue
+        salva({"nome": nome_ok(p[0]), "versione": nome_ok(p[1]), "data": time.strftime("%Y-%m-%d %H:%M"),
+               "base": "base" in p[2:], "comando": None, "cartella": None, "precedente": None,
+               "file": [], "sovrascritti": []})
+        n += 1
+    print(f"IMPORTATI {n} programmi")
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("aiuto", "-h", "--help"):
+        return print(AIUTO)
+    c, r = a[0], a[1:]
+    if c in ("installa", "rimuovi", "importa"):
+        serve_root()
+        os.umask(0o022)
+        REG.mkdir(mode=0o755, exist_ok=True)
+    if c == "installa":
+        return installa(r)
+    if c in ("lista", "controlla", "importa") and not r:
+        return {"lista": lista, "controlla": controlla, "importa": importa}[c]()
+    if c in ("info", "chi", "rimuovi", "file") and len(r) == 1:
+        if c == "file":
+            return print("\n".join(presente(r[0])["file"]) or "file non tracciati")
+        return {"info": info, "chi": chi, "rimuovi": rimuovi}[c](r[0])
+    esci("comando non riconosciuto\n" + AIUTO)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit("\ninterrotto")
+    except BrokenPipeError:
+        os._exit(0)
